@@ -50,12 +50,15 @@ textarea{min-height:120px;resize:vertical}
 
 <!-- 홈 -->
 <section id="home">
-  <h1>✈️ 우리 어디 가지?</h1>
-  <p class="s">18문항(약 3분)으로 내 여행 스타일(12유형)과 취향 코드를 만들고,<br>친구들 코드를 모아 500곳 중 딱 맞는 여행지 TOP 10을 뽑아드려요.</p>
+  <h1 id="homeTitle">✈️ 우리 어디 가지?</h1>
+  <p class="s" id="homeSub">18문항(약 3분)으로 내 여행 스타일(12유형)과 취향 코드를 만들고,<br>친구들 코드를 모아 500곳 중 딱 맞는 여행지 TOP 10을 뽑아드려요.</p>
   <div class="card" id="testBox">
-    <h2>1. 내 취향 검사</h2>
-    <input id="nm" placeholder="내 이름(닉네임)" maxlength="12">
+    <h2 id="testBoxTitle">1. 내 취향 검사</h2>
+    <div id="roomInviteStatus" class="note hide" style="margin:-4px 0 10px"></div>
+    <input id="nm" placeholder="내 이름(닉네임)" maxlength="12" oninput="clearNmWarn()">
+    <div id="nmWarn" class="note hide" style="color:var(--warn);margin-top:6px"></div>
     <button onclick="startTest()">검사 시작하기</button>
+    <button class="g hide" id="roomPeekBtn" onclick="openGroup()">현재 방 결과 먼저 보기</button>
   </div>
   <div class="card hide" id="doneBox">
     <h2>✅ 이 방에서 이미 검사를 완료했어요</h2>
@@ -75,7 +78,7 @@ textarea{min-height:120px;resize:vertical}
     <button class="g" onclick="openRoomFromInput()">결과 보기</button>
     <div id="recent"></div>
   </div>
-  <div class="card">
+  <div class="card" id="codeBox">
     <h2>4. 코드 모아서 추천받기</h2>
     <p class="s" style="margin-bottom:0">친구들이 알려준 코드를 직접 입력해서 계산해요.</p>
     <button class="g" onclick="openGroup()">코드 입력하러 가기</button>
@@ -145,7 +148,7 @@ textarea{min-height:120px;resize:vertical}
   <div id="out"></div>
   <button class="g" onclick="shareLink()" id="shBtn">결과 링크 복사 (친구에게 공유)</button>
   <button class="g hide" onclick="shareResult()" id="shBtn2">결과 페이지 링크 복사 (보기 전용)</button>
-  <button class="g" onclick="startTest()" id="testAgainBtn">나도 검사하기</button>
+  <button class="g" onclick="startTestFromGroup()" id="testAgainBtn">나도 검사하기</button>
   <button class="g hide" onclick="viewMySavedResult()" id="myResBtn">내 여행 스타일 다시 보기</button>
   <button class="g" onclick="go('home')">처음으로</button>
 </section>
@@ -861,7 +864,7 @@ function renderType(code){
 
 /* ── 상태 / 코드 파서 (신형 R16 / W16 + 구형 R15 모두 호환) ── */
 let A=[], RM=0, MO=0, step=0, MY={name:"",code:"",share:""}, G=[], ROOM="", pollT=null;
-let EXCL=new Set(), CAP_ON=true, pendingPost=null;
+let EXCL=new Set(), CAP_ON=true, pendingPost=null, ignoreHash=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -1030,15 +1033,38 @@ function renderMonthBtns(){
   $("mg").innerHTML=Array.from({length:12},(_,i)=>`<button class="opt" onclick="pickMonth(${i+1})">${i+1}월</button>`).join("")+
    `<button class="opt full" style="text-align:center" onclick="pickMonth(0)">🤔 아직 미정</button>`;
 }
+function setHash(h){
+  if(location.hash===h)return;
+  ignoreHash=true;
+  location.hash=h;
+  setTimeout(()=>{ignoreHash=false},60);
+}
+function clearNmWarn(){ $("nmWarn").classList.add("hide") }
 function startTest(){
   // 이미 검사를 완료한 방에서는 중복 검사를 막고 바로 결과 페이지로 이동
   if(ROOM&&DONE.of(ROOM)){
     openGroup();
     return;
   }
-  MY.name=($("nm").value||"").trim()||MY.name;
-  if(!MY.name)MY.name=(prompt("이름(닉네임)을 입력해 주세요")||"").trim().slice(0,12);
+  const typed=($("nm").value||"").trim().slice(0,12);
+  if(ROOM&&!typed){
+    $("nmWarn").textContent="방 결과에 표시될 이름(닉네임)을 입력해 주세요!";
+    $("nmWarn").classList.remove("hide");
+    $("nm").focus();
+    return;
+  }
+  MY.name=typed||MY.name||"익명";
+  clearNmWarn();
   A=[];RM=0;MO=0;step=0;go("month");
+}
+function startTestFromGroup(){
+  if(ROOM&&DONE.of(ROOM)){
+    openGroup();
+    return;
+  }
+  go("home");
+  if(MY.name&&!$("nm").value)$("nm").value=MY.name;
+  $("nm").focus();
 }
 function pickMonth(m){ MO=m;step=0;renderQ();go("test") }
 function renderQ(){
@@ -1140,7 +1166,7 @@ function finish(){
   if(ROOM&&DB){
     $("rsub").textContent=n+"결과를 방에 저장하고 있어요...";
     $("toGroup").textContent="방 결과 보기";
-    location.hash="#result="+ROOM;
+    setHash("#result="+ROOM);
     pendingPost=post({n:nm,c:MY.code}).then(res=>{
       if(res.ok){
         DONE.set(ROOM,{n:nm,c:MY.code,t:Date.now()});
@@ -1260,27 +1286,35 @@ function shareLink(){
   copyTxt(url,$("shBtn"));
 }
 function loadHash(){
+  if(ignoreHash)return;
   const h=location.hash;
   if(h.startsWith("#room=")||h.startsWith("#result=")){
     const id=h.split("=")[1].replace(/[^A-Za-z0-9]/g,"").toUpperCase().slice(0,12);
     if(!DB||!id){alert("이 사이트는 아직 방 기능(Firebase)이 설정되지 않았어요. 코드 입력 방식을 이용해 주세요.")}
     else{
-      ROOM=id;rememberRoom(id);setRoomUI();
-      // 결과 링크이거나, 이미 이 방에서 검사를 완료한 경우 바로 방 결과 페이지 표시
+      ROOM=id;EXCL.clear();rememberRoom(id);setRoomUI();
+      // 결과 전용 링크(#result=)이거나 이미 이 방에서 검사를 마친 경우 방 결과 페이지로 이동
       if(h.startsWith("#result=")||DONE.of(id)){
-        location.hash="#result="+id;
+        setHash("#result="+id);
         openGroup();
+      }else{
+        // 초대 링크(#room=)로 처음 들어온 경우: 이름 입력 + 검사 시작 화면 표시
+        go("home");
+        peekRoom(id);
       }
     }
   }else if(h.startsWith("#g=")){
+    ROOM="";
     G=h.slice(3).split("~").map((s,idx)=>{
       const i=s.lastIndexOf(".");if(i<0)return null;
       const c=parseCode(s.slice(i+1));
       return c?{id:"g"+idx,n:decodeURIComponent(s.slice(0,i)),c}:null;
     }).filter(Boolean);
+    setRoomUI();
     if(G.length)openGroup();
+  }else{
+    ROOM="";setRoomUI();go("home");
   }
-  if(!DB){$("roomBox").classList.add("hide");$("joinBox").classList.add("hide")}
 }
 
 /* ── 방 (Firebase REST: 원본과 동일한 POST / {n,c} 방식 유지 + 클라이언트 자동 중복 제거) ── */
@@ -1291,14 +1325,51 @@ function renderRecent(){
   $("recent").innerHTML=l.length?`<div class="note" style="margin-top:10px">최근 방 (눌러서 결과 보기)</div>`+l.map(r=>`<span class="chip" style="cursor:pointer" onclick="enterRoom('${r.id}')">🚪 ${r.id}${DONE.of(r.id)?" ✓":""}</span>`).join(""):"";
 }
 function setRoomUI(){
-  const done=ROOM?DONE.of(ROOM):null;
-  $("home").querySelector("h1").textContent=ROOM?"✈️ 방 "+ROOM:"✈️ 우리 어디 가지?";
-  $("leaveBtn").classList.toggle("hide",!ROOM);
+  const inRoom=!!(ROOM&&DB);
+  const done=inRoom?DONE.of(ROOM):null;
+  $("homeTitle").textContent=inRoom?"✈️ 방 "+ROOM:"✈️ 우리 어디 가지?";
+  if(inRoom&&!done){
+    $("homeSub").innerHTML="친구들과 여행 취향을 모으는 방에 초대됐어요!<br>이름을 입력하고 검사(18문항)를 마치면 함께 결과를 볼 수 있어요.";
+    $("testBoxTitle").textContent="내 이름 입력하고 검사 시작";
+  }else if(inRoom&&done){
+    $("homeSub").innerHTML="이 방에서 이미 검사를 완료했어요.<br>아래 버튼을 눌러 친구들과 합산된 추천 결과를 확인해 보세요.";
+  }else{
+    $("homeSub").innerHTML="18문항(약 3분)으로 내 여행 스타일(12유형)과 취향 코드를 만들고,<br>친구들 코드를 모아 500곳 중 딱 맞는 여행지 TOP 10을 뽑아드려요.";
+    $("testBoxTitle").textContent="1. 내 취향 검사";
+  }
   $("testBox").classList.toggle("hide",!!done);
   $("doneBox").classList.toggle("hide",!done);
+  $("roomPeekBtn").classList.toggle("hide",!(inRoom&&!done));
+  $("roomInviteStatus").classList.toggle("hide",!(inRoom&&!done));
+  // 초대 방 입장 화면에서는 다른 메뉴 카드를 숨겨 이름 입력 → 검사 시작에 집중
+  $("roomBox").classList.toggle("hide",!DB||inRoom);
+  $("joinBox").classList.toggle("hide",!DB||inRoom);
+  $("codeBox").classList.toggle("hide",inRoom);
+  $("leaveBtn").classList.toggle("hide",!inRoom);
+  $("leaveBtn").textContent=done?"다른 방 참여 / 처음 화면으로":"방에서 나가기 (처음 화면으로)";
   if(done)$("doneDesc").textContent=`방 ${ROOM}에 '${done.n}' 이름으로 결과가 등록되어 있어요. 중복 검사를 막기 위해 결과 화면만 볼 수 있어요.`;
 }
-function enterRoom(id){ROOM=id;EXCL.clear();rememberRoom(id);location.hash="#result="+id;setRoomUI();openGroup()}
+async function peekRoom(id){
+  const el=$("roomInviteStatus");
+  el.textContent="방 참여 현황 확인 중...";
+  try{
+    const r=await fetch(`${DB}/rooms/${id}.json`);
+    if(!r.ok||ROOM!==id)return;
+    const j=await r.json()||{};
+    const names=[];
+    const seen=new Set();
+    Object.entries(j).sort(([a],[b])=>a.localeCompare(b)).forEach(([,e])=>{
+      if(!e||typeof e.c!=="string"||!parseCode(e.c))return;
+      const n=String(e.n||"익명").slice(0,12);
+      if(!seen.has(n)){seen.add(n);names.push(n)}
+    });
+    if(ROOM!==id)return;
+    el.textContent=names.length?`👥 현재 ${names.length}명 참여 중 (${names.join(", ")})`:"👋 아직 참여자가 없어요. 첫 번째로 검사해 보세요!";
+  }catch(e){
+    if(ROOM===id)el.textContent="";
+  }
+}
+function enterRoom(id){ROOM=id;EXCL.clear();rememberRoom(id);setHash("#result="+id);setRoomUI();openGroup()}
 function openRoomFromInput(){
   const t=($("rin").value||"").trim();
   const m=t.match(/(?:room|result)=([A-Za-z0-9]+)/i);
@@ -1306,10 +1377,10 @@ function openRoomFromInput(){
   const id=(m?m[1]:t).replace(/[^A-Za-z0-9]/g,"").toUpperCase().slice(0,12);
   if(id)enterRoom(id);
 }
-function leaveRoom(){ROOM="";G=[];EXCL.clear();location.hash="";setRoomUI()}
+function leaveRoom(){ROOM="";G=[];EXCL.clear();setHash("");setRoomUI();go("home")}
 function newRoom(){
   const id=Math.random().toString(36).slice(2,7).toUpperCase();
-  ROOM=id;EXCL.clear();rememberRoom(id);location.hash="#room="+id;setRoomUI();openGroup();
+  ROOM=id;EXCL.clear();rememberRoom(id);setHash("#result="+id);setRoomUI();openGroup();
 }
 function shareResult(){copyTxt(location.href.split("#")[0]+"#result="+ROOM,$("shBtn2"))}
 
@@ -1356,6 +1427,7 @@ function copyTxt(t,btn){
   if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,()=>prompt("복사하세요",t));
   else prompt("복사하세요",t);
 }
+window.addEventListener("hashchange",loadHash);
 renderMonthBtns();
 renderRecent();
 loadHash();
