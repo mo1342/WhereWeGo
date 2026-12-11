@@ -39,6 +39,7 @@ textarea{min-height:120px;resize:vertical}
 .bdg.ok{background:var(--okbg);color:var(--ok)}
 .bdg.warn{background:var(--warnbg);color:var(--warn)}
 .alert{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:12px 14px;font-size:13px;margin:10px 0 4px;line-height:1.45}
+.okbox{background:var(--okbg);color:var(--ok);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:8px;line-height:1.45;font-weight:500}
 .note{font-size:12px;color:var(--sub)}
 .headrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .headrow h2{margin:0}
@@ -51,10 +52,16 @@ textarea{min-height:120px;resize:vertical}
 <section id="home">
   <h1>✈️ 우리 어디 가지?</h1>
   <p class="s">18문항(약 3분)으로 내 여행 스타일(12유형)과 취향 코드를 만들고,<br>친구들 코드를 모아 500곳 중 딱 맞는 여행지 TOP 10을 뽑아드려요.</p>
-  <div class="card">
+  <div class="card" id="testBox">
     <h2>1. 내 취향 검사</h2>
     <input id="nm" placeholder="내 이름(닉네임)" maxlength="12">
     <button onclick="startTest()">검사 시작하기</button>
+  </div>
+  <div class="card hide" id="doneBox">
+    <h2>✅ 이 방에서 이미 검사를 완료했어요</h2>
+    <p class="s" id="doneDesc" style="margin-bottom:8px"></p>
+    <button onclick="openGroup()">방 결과 보러 가기</button>
+    <button class="g" onclick="viewMySavedResult()">내 여행 스타일 다시 보기</button>
   </div>
   <div class="card" id="roomBox">
     <h2>2. 방 만들어서 같이 투표</h2>
@@ -113,6 +120,7 @@ textarea{min-height:120px;resize:vertical}
 <section id="result" class="hide">
   <h1>나의 여행 스타일</h1>
   <p class="s" id="rsub"></p>
+  <div id="saveWarn" class="alert hide"></div>
   <button id="toGroup" onclick="openGroup()" style="margin:0 0 14px">친구들 코드 모아서 추천받기</button>
   <div class="card" id="typeCard" style="padding:0;overflow:hidden"></div>
   <div class="card" id="picks"></div>
@@ -128,16 +136,17 @@ textarea{min-height:120px;resize:vertical}
 <!-- 취합 -->
 <section id="group" class="hide">
   <h1 id="gt">코드 모아서 추천받기</h1>
-  <p class="s" id="gs">한 줄에 한 명씩 <b>이름 코드</b> 형태로 입력하세요. (예: 민수 W6100211021101102-000)</p>
+  <p class="s" id="gs">한 줄에 한 명씩 <b>이름 코드</b> 형태로 입력하세요. (예: 민수 R61002110211011020-000)</p>
   <div id="roomInfo" class="card hide"></div>
   <div class="card" id="inputCard">
-    <textarea id="gtxt" placeholder="민수 W6100211021101102-001&#10;지은 WA110020112012101-000"></textarea>
+    <textarea id="gtxt" placeholder="민수 R61002110211011020-001&#10;지은 RA1100201120121012-000"></textarea>
     <button onclick="calcFromText()">추천 여행지 계산</button>
   </div>
   <div id="out"></div>
   <button class="g" onclick="shareLink()" id="shBtn">결과 링크 복사 (친구에게 공유)</button>
   <button class="g hide" onclick="shareResult()" id="shBtn2">결과 페이지 링크 복사 (보기 전용)</button>
-  <button class="g" onclick="startTest()">나도 검사하기</button>
+  <button class="g" onclick="startTest()" id="testAgainBtn">나도 검사하기</button>
+  <button class="g hide" onclick="viewMySavedResult()" id="myResBtn">내 여행 스타일 다시 보기</button>
   <button class="g" onclick="go('home')">처음으로</button>
 </section>
 
@@ -185,10 +194,9 @@ const RG = ["일본","중화권","동남아시아","중앙·남아시아","호�
 const RE = ["🇯🇵","🇨🇳","🌴","🏔","🦘","🏰","🍺","❄️","🕌","🗽","🌮","🌎"];
 const RS = ["","중국·대만·홍콩·마카오","태국·베트남·필리핀·인도네시아·말레이시아 등","카자흐·우즈벡·몽골 + 인도·네팔·스리랑카·몰디브","괌·사이판·피지·타히티 포함","영국·프랑스·이탈리아·스페인·그리스 등","체코·헝가리·크로아티아 등","아이슬란드·덴마크·노르웨이 등","튀르키예·UAE·이집트·모로코·케냐 등","미국·캐나다","멕시코·코스타리카 등","브라질·페루·아르헨티나 등"];
 const RGRP = [["아시아",[0,1,2,3]],["유럽·중동",[5,6,7,8]],["아메리카·오세아니아",[9,10,11,4]]];
-/* 지역별 최소 비행거리(0단/1중/2장) - 지역↔거리 충돌 안내용 */
 const R_MIN_DIST = [0,0,1,1,1,2,2,2,2,2,2,2];
 
-/* ── 대표 여행지 D0 / 특별 여행지 S0 (기존 13항목 형식 유지 → 자동 16항목 확장) ── */
+/* ── 대표 여행지 D0 / 특별 여행지 S0 ── */
 const D0 = [
  ["도쿄","🇯🇵","쇼핑·맛집·도시 끝판왕",[0,0,2,2,1,2,2,1,1,2,1,0,1],0,"3-5,10-11"],
  ["오사카","🇯🇵","먹방과 밤거리의 도시",[0,0,2,2,1,2,2,1,2,2,1,0,1],0,"3-5,10-11"],
@@ -251,7 +259,6 @@ const S0 = [
  ["옐로나이프","🇨🇦","세계 최고의 오로라 명소",[2,1,0,2,2,0,0,2,0,1,0,1,0],9,"8-9,12-3"]
 ];
 
-/* 국가 기본값 CT: [지역번호, 거리(0단/1중/2장), 경유(0/1/2), 예산(0~2), 기후(0선선~2더움)] */
 const CT={
  JP:[0,0,0,1,1],TW:[1,0,0,0,1],CN:[1,0,0,1,1],HK:[1,1,0,2,1],MO:[1,1,0,1,1],
  MN:[3,1,0,0,0],KZ:[3,1,0,0,0],UZ:[3,1,0,0,1],KG:[3,1,1,0,0],IN:[3,2,0,0,2],NP:[3,1,0,0,1],LK:[3,2,1,0,2],MV:[3,2,1,2,2],BT:[3,2,2,2,0],
@@ -269,23 +276,17 @@ const MP={a:"3-5,10-11",b:"4-6,9-10",d:"11-3",g:"12-3",h:"3-5,9-11"};
 const flag=cc=>String.fromCodePoint(...[...cc].map(c=>127397+c.charCodeAt(0)));
 const ccOf=f=>[...f].map(ch=>String.fromCharCode(ch.codePointAt(0)-127397)).join("");
 
-/* 물리적 거리·경유·기간·이동방식 개별 보정 (중국 내륙/일본 도서/인도네시아 외곽 등) */
 const OVR={
- // 중국 중거리/경유 보정
  "시안":{dist:1},"청두":{dist:1},"충칭":{dist:1},"샤먼":{dist:1},"광저우":{dist:1},"선전":{dist:1},"싼야":{dist:1},"구이린·양숴":{dist:1},"황산":{dist:1},"장가계":{dist:1},
  "리장":{dist:1,stop:1},"주자이거우":{dist:1,stop:1},"장예 단샤":{dist:1,stop:1},"둔황":{dist:1,stop:1},"라싸":{dist:1,stop:1,days:2},"야딩":{dist:1,stop:1,days:2},
- // 일본 도서·오지 경유 보정
  "이시가키":{stop:1},"미야코지마":{stop:1},"야쿠시마":{stop:1},"이리오모테":{stop:1},"사도섬":{stop:1},"시레토코":{stop:1},"마슈호":{stop:1},
- // 동남아·남아시아 외곽 경유 보정
  "족자카르타":{stop:1},"롬복":{stop:1},"길리":{stop:1},"코모도":{stop:1},"브로모":{stop:1},"반둥":{stop:1},"라자암팟":{stop:2,days:2},
  "엘니도":{stop:1},"코론":{stop:1},"시아르가오":{stop:1},"코사무이":{stop:1},"코창":{stop:1},"코란타":{stop:1},"코팡안":{stop:1},"코타오":{stop:1},"시밀란 제도":{stop:1},
  "에베레스트 베이스캠프":{stop:2,days:2},"라다크":{stop:1,days:2},"스피티밸리":{stop:1,days:2},"홉스골":{stop:1},
- // 유럽/미주 직항 단기~중기 가능 거점
  "두바이":{days:1},"하와이":{days:1,transit:2},"아부다비":{days:1},"도하":{days:1},
  "오키나와":{transit:2},"로스앤젤레스":{transit:2},"스위스":{transit:1},"레이캬비크":{transit:2},"퀸스타운":{transit:2},"밴쿠버":{transit:1}
 };
 
-/* 의미 기반 특성 추출 정규식 (500곳 벡터 중복 해소용) */
 const SEA=/해변|바다|섬|리조트|다이빙|스노클|비치|해안|항구|호핑|크루즈|서핑|수상|라군|카리브|아드리아|해녀|맹그로브|지중해|인도양|안다만|리프|산호|백사장|석양|요트/;
 const MTN=/산|트레킹|설|알프스|고원|협곡|스키|화산|빙하|피오르|오로라|하이킹|사막|폭포|로키|호수|계곡|암벽|모래언덕|초원|원시림|정글|운해|카르스트|사파리|동굴/;
 const FOOD_RE=/미식|맛집|음식|먹거리|피자|파스타|스시|라멘|우동|훠궈|타코|바비큐|와인|와이너리|맥주|커피|해산물|딤섬|야시장|푸드트럭|와플|빠에야|타파스|핀초스|규탄|고베규|히츠마부시|가쓰오|케이준|후무스|부야베스|초콜릿|사과주|딸기|녹차/;
@@ -332,7 +333,6 @@ function daysOf(name,dist,stop,env,transit){
   return 1;
 }
 
-/* D0/S0 13항목 → 신형 16항목 확장 */
 function ext0(d){
   const [name,fl,desc,o,reg,mo]=d, cc=ccOf(fl), ov=OVR[name]||{};
   const dist=ov.dist??o[0], stop=ov.stop??o[1], env=o[2];
@@ -344,7 +344,6 @@ function ext0(d){
   return [name,fl,desc,v,reg,mo,cc];
 }
 
-/* DX/SX 문자열 → 신형 16항목 정밀 생성 */
 function mk(line,isSpecial){
   const [name,cc,tg,desc,mo]=line.split("|"), c=CT[cc], ov=OVR[name]||{}, has=x=>tg.includes(x);
   const dist=ov.dist??c[1], stop=ov.stop??c[2];
@@ -815,8 +814,7 @@ const SX=[
 const D=[...D0.map(ext0),...DX.map(l=>mk(l,false))];
 const S=[...S0.map(ext0),...SX.map(l=>mk(l,true))];
 
-/* ── 여행 스타일 12유형 (균형 가중치 설계) ──
- * 인덱스: 0기간 1거리 2경유 3자연/도시 4바다/산 5템포 6로컬/유명 7미식 8쇼핑 9예산 10밤 11날씨 12숙소 13문화 14이동 15치안 */
+/* ── 여행 스타일 12유형 ── */
 const TYPES = [
  {k:"healing",e:"🏝",n:"힐링 리조트형",t:"아무것도 안 하는 게 최고의 계획!",d:"푹 쉬며 충전하는 게 여행의 목적이에요. 따뜻한 바다, 좋은 리조트, 느긋한 일정이 딱 맞아요.",p:["몰디브","발리","푸꾸옥"],c:["#38bdf8","#2dd4bf"],w:{3:[0,1.5],4:[0,2],5:[0,3],11:[2,1.5],12:[2,2]}},
  {k:"nature",e:"🏔",n:"대자연 트레킹형",t:"웅장한 풍경 앞에서 숨이 트이는 타입",d:"산·호수·설경·사막 같은 압도적인 대자연 속을 걸으며 에너지를 얻는 여행자예요.",p:["스위스","돌로미티","밴프"],c:["#34d399","#059669"],w:{3:[0,3],4:[2,2.5],5:[2,1],11:[0,2],14:[2,1.5]}},
@@ -861,24 +859,30 @@ function renderType(code){
     <p class="note" style="margin:10px 0 0">서브 성향: ${s.e} ${s.n} (${Math.round(r[1].pct*100)}% 일치)</p></div>`;
 }
 
-/* ── 상태 / 코드 파서 (신형 W + 구형 R 자동 호환) ── */
+/* ── 상태 / 코드 파서 (신형 R16 / W16 + 구형 R15 모두 호환) ── */
 let A=[], RM=0, MO=0, step=0, MY={name:"",code:"",share:""}, G=[], ROOM="", pollT=null;
-let EXCL=new Set(), CAP_ON=true;
+let EXCL=new Set(), CAP_ON=true, pendingPost=null;
 const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-/* 신형: W + 월(0~C) + 16자리(0~2) + - + 3자리HEX / 구형: R + 월(0~C) + 15자리(0~2) + - + 2~3자리HEX */
-const CODE_ANY=/(W[0-9A-C][0-2]{16}|R?[0-9A-C][0-2]{15})(?:-?([0-9A-F]{2,3}))?/i;
+/* 신형: R(또는 W) + 월(0~C) + 16자리(0~2) + - + 3자리HEX / 구형: R + 월(0~C) + 15자리(0~2) + - + 2~3자리HEX */
+const CODE_ANY=/([RW][0-9A-C][0-2]{16}|R?[0-9A-C][0-2]{15})(?:-?([0-9A-F]{2,3}))?/i;
 function parseCode(raw){
   const m=String(raw||"").match(CODE_ANY);
   if(!m)return null;
   const body=m[1].toUpperCase(), mask=(m[2]||"0").toUpperCase().padStart(3,"0");
-  if(body.startsWith("W")&&body.length===18)return body+"-"+mask;
-  // 구형 R 코드(15문항) → 신형 W 코드(16문항) 자동 변환
+  if((body.startsWith("R")||body.startsWith("W"))&&body.length===18)return "R"+body.slice(1)+"-"+mask;
+  // 구형 15문항 코드 → 신형 16문항 코드 자동 변환
   const s=body.startsWith("R")?body.slice(1):body;
   const mo=s[0], r=s.slice(1).split("").map(Number);
   const w=[r[0],r[0],r[1],r[2],r[13],Math.round((r[3]+r[9])/2),r[4],r[5],r[6],r[7],r[8],r[10],r[11],r[12],1,r[14]];
-  return "W"+mo+w.join("")+"-"+mask;
+  return "R"+mo+w.join("")+"-"+mask;
+}
+/* Firebase 규칙이 15자리 구형 형식만 허용하는 경우 자동 폴백 변환 */
+function toCompat15(c16){
+  const mo=c16[1], d=digits(c16), mask=c16.slice(19);
+  const r=[d[1],d[2],d[3],d[5],d[6],d[7],d[8],d[9],d[10],d[5],d[11],d[12],d[13],d[4],d[15]];
+  return "R"+mo+r.join("")+"-"+mask;
 }
 const monthOf=c=>parseInt(c[1],16)||0;
 const digits=c=>c.slice(2,18).split("").map(Number);
@@ -886,7 +890,6 @@ const maskOf=c=>parseInt(c.slice(19),16)||0;
 const regionNames=m=>RG.filter((_,i)=>m>>i&1);
 const monthName=m=>m?m+"월":"미정";
 const fmtM=s=>s.split(",").map(r=>r.replace("-","~")+"월").join(", ");
-const userKey=n=>"u_"+[...(n||"익명").trim().toLowerCase()].map(c=>c.codePointAt(0).toString(16)).join("_").slice(0,60);
 
 function monthFit(str,mo){
   if(!mo)return 1;
@@ -907,17 +910,17 @@ function scoreOne(p,d){
     const i=+k;
     let w=PREF_W[i];
     const uv=v[i], tv=dv[i];
-    if(uv===1) w*=(i===4?0.15:0.4); // 상관없음/중간은 가중치 축소 (중심편향 제거)
+    if(uv===1) w*=(i===4?0.15:0.4);
     let sim=0;
-    if(i===0){ // 기간
+    if(i===0){
       sim=uv===tv?1:Math.abs(uv-tv)===1?0.65:0.15;
-    }else if(i===9){ // 예산 (단방향 가성비 중시)
+    }else if(i===9){
       sim=uv===0?(tv===0?1:tv===1?0.45:0):uv===2?(tv===2?1:tv===1?0.85:0.65):(tv===1?1:0.7);
-    }else if(i===14){ // 이동방식 (뚜벅이에게 렌터카 필수는 큰 감점)
+    }else if(i===14){
       sim=uv===0?(tv===0?1:tv===1?0.55:0.05):uv===2?(tv===2?1:tv===1?0.9:0.75):(tv===1?1:0.8);
-    }else if(i===15){ // 안전·편의
+    }else if(i===15){
       sim=tv>=uv?(uv===0&&tv===2?0.85:1):1-(uv-tv)*0.5;
-    }else{ // 일반 양방향 취향
+    }else{
       const diff=Math.abs(uv-tv);
       sim=diff===0?1:diff===1?(uv!==1&&tv===1?0.42:0.62):0;
     }
@@ -925,42 +928,33 @@ function scoreOne(p,d){
   }
   const pref=wsum?sum/wsum:0.5;
 
-  /* 2단계: 하드/소프트 제약 승수 (Multiplier) */
   let mult=1;
   const warns=[];
-  // 비행 거리 제약
   if(dv[1]>v[1]){
     const df=dv[1]-v[1];
     mult*=df===2?0.16:(v[1]===0?0.50:0.46);
     warns.push(v[1]===0?(df===2?"단거리 크게 초과":"단거리 초과"):"중거리 초과");
   }
-  // 경유 제약
   if(dv[2]>v[2]){
     const df=dv[2]-v[2];
     mult*=df===2?0.30:(v[2]===0?0.60:0.68);
     warns.push(v[2]===0?"경유 필요":"경유 2회+");
   }
-  // 짧은 기간(2~4일) + 장거리/다경유 물리 제약
   if(v[0]===0&&dv[1]===2){mult*=0.28;warns.push("2~4일엔 너무 멈")}
   else if(v[0]===0&&dv[2]===2){mult*=0.40;warns.push("단기엔 이동 과다")}
-  else if(v[0]===2&&dv[1]===0){mult*=0.88} // 8일 이상 장기여행은 중·장거리 소폭 우대
-  // 희망 지역 제약 (선택한 사람에게만 승수 적용, 상관없음=1.0)
+  else if(v[0]===2&&dv[1]===0){mult*=0.88}
   if(p.m!==0&&!(p.m>>d[4]&1)){mult*=0.42;warns.push("희망지역 외")}
-  // 여행 시기 제약 (선택한 사람에게만 승수 적용)
   if(p.mo!==0){
     const mf=monthFit(d[5],p.mo);
     if(mf===0.5)mult*=0.88;
     else if(mf===0){mult*=0.62;warns.push(p.mo+"월 비추천")}
   }
-  // 치안/편의 제약
   if(v[15]===2&&dv[15]===0){mult*=0.58;warns.push("치안·편의 주의")}
-  // 뚜벅이 제약
   if(v[14]===0&&dv[14]===2){mult*=0.72;warns.push("차량·투어 필요")}
 
   return {score:pref*mult, pref, mult, warns};
 }
 
-/* 여행지 핵심 특징 태그 생성 */
 function featureTags(d,P){
   const v=d[3], tags=[];
   if(v[1]===0)tags.push("🚆단거리");
@@ -979,10 +973,8 @@ function featureTags(d,P){
   return tags.slice(0,4);
 }
 
-/* 풀에서 TOP n 산출 (국가 다양성 제한 옵션 지원) */
 function rank(pool,n,entries,useCap=true){
   const P=entries.map(e=>({n:e.n,a:digits(e.c),m:maskOf(e.c),mo:monthOf(e.c)}));
-  // 선택된 희망 지역 내 국가 수가 3개 이하(예: 일본만 선택)면 국가 제한 자동 해제
   const masks=P.map(p=>p.m).filter(Boolean);
   let effCap=useCap?2:99;
   if(useCap&&masks.length){
@@ -995,9 +987,7 @@ function rank(pool,n,entries,useCap=true){
     const scores=res.map(r=>r.score);
     const avg=scores.reduce((a,b)=>a+b,0)/scores.length;
     const min=Math.min(...scores);
-    // 그룹일수록 최저 만족도(min) 보호 비중 확대 (45%)
     const score=P.length===1?avg:(0.55*avg+0.45*min);
-    // 주의 사유 취합 (최대 2개)
     const warnList=[];
     res.forEach(r=>{
       if(r.warns.length)warnList.push(P.length===1?r.warns[0]:`${r.name}: ${r.warns[0]}`);
@@ -1018,17 +1008,34 @@ function rank(pool,n,entries,useCap=true){
   return out;
 }
 
+/* ── 방별 검사 완료 기록 (이 기기에서 같은 방 중복 검사 방지) ── */
+const DONE={
+  get(){try{return JSON.parse(localStorage.getItem("wwg_done")||"{}")}catch(e){return{}}},
+  of(room){return room?(this.get()[room]||null):null},
+  set(room,obj){
+    if(!room)return;
+    const all=this.get();all[room]=obj;
+    try{localStorage.setItem("wwg_done",JSON.stringify(all))}catch(e){}
+  }
+};
+
 /* ── 화면 전환 & 검사 ── */
 function go(id){
   ["home","month","test","region","result","group"].forEach(s=>$(s).classList.toggle("hide",s!==id));
   window.scrollTo(0,0);
   if(id!=="group"&&pollT){clearInterval(pollT);pollT=null}
+  if(id==="home")setRoomUI();
 }
 function renderMonthBtns(){
   $("mg").innerHTML=Array.from({length:12},(_,i)=>`<button class="opt" onclick="pickMonth(${i+1})">${i+1}월</button>`).join("")+
    `<button class="opt full" style="text-align:center" onclick="pickMonth(0)">🤔 아직 미정</button>`;
 }
 function startTest(){
+  // 이미 검사를 완료한 방에서는 중복 검사를 막고 바로 결과 페이지로 이동
+  if(ROOM&&DONE.of(ROOM)){
+    openGroup();
+    return;
+  }
   MY.name=($("nm").value||"").trim()||MY.name;
   if(!MY.name)MY.name=(prompt("이름(닉네임)을 입력해 주세요")||"").trim().slice(0,12);
   A=[];RM=0;MO=0;step=0;go("month");
@@ -1058,7 +1065,6 @@ function renderRG(){
 }
 function tgR(i){ if(i<0)RM=0;else RM^=(1<<i); renderRG() }
 
-/* 비행 거리 조건과 희망 지역 충돌 사전 안내 */
 function checkDistConflict(){
   const box=$("rgWarn");
   if(!RM){box.classList.add("hide");return}
@@ -1076,7 +1082,6 @@ function checkDistConflict(){
 }
 function relaxDist(d){ A[1]=d; checkDistConflict() }
 
-/* 추천 목록 한 줄 */
 const row=(t,i,solo)=>`<div class="r"><div class="rk">${i}</div><div class="em">${t.d[1]}</div>
   <div class="rn"><b>${t.d[0]}</b>
     <span>${t.d[2]}<br>${RG[t.d[4]]} · 추천 ${fmtM(t.d[5])}</span>
@@ -1100,25 +1105,62 @@ function toggleCap(solo){
   else renderOut();
 }
 
-function finish(){
-  MY.code="W"+MO.toString(16).toUpperCase()+A.join("")+"-"+RM.toString(16).toUpperCase().padStart(3,"0");
+function renderMyTagsFromCode(code){
+  const a=digits(code), mo=monthOf(code), rm=maskOf(code), rn=regionNames(rm);
+  $("mytags").innerHTML="<b>나의 조건 & 성향</b><br>"+a.map((v,i)=>v===1?`<span class="chip">${Q[i][0]}: ${MIDTAG[i]||"중간"}</span>`:`<span class="chip">${TAGS[i][v/2]}</span>`).join("")+
+    `<br><b style="display:inline-block;margin-top:8px">여행 시기 · 희망 지역</b><br><span class="chip">📅 ${monthName(mo)}</span>`+(rn.length?rn.map(x=>`<span class="chip">${x}</span>`).join(""):`<span class="chip">지역 상관없음</span>`);
+}
+
+/* 이미 완료한 방의 내 결과 카드 다시 보기 (재검사 아님) */
+function viewMySavedResult(){
+  const saved=DONE.of(ROOM);
+  if(!saved||!saved.c)return;
+  const c=parseCode(saved.c);if(!c)return;
+  MY.name=saved.n||MY.name;
+  MY.code=c;
   $("mycode").textContent=MY.code;
+  $("saveWarn").classList.add("hide");
   renderType(MY.code);
   renderSoloPicks(MY.code);
-  const rn=regionNames(RM);
-  $("mytags").innerHTML="<b>나의 조건 & 성향</b><br>"+A.map((v,i)=>v===1?`<span class="chip">${Q[i][0]}: ${MIDTAG[i]||"중간"}</span>`:`<span class="chip">${TAGS[i][v/2]}</span>`).join("")+
-    `<br><b style="display:inline-block;margin-top:8px">여행 시기 · 희망 지역</b><br><span class="chip">📅 ${monthName(MO)}</span>`+(rn.length?rn.map(x=>`<span class="chip">${x}</span>`).join(""):`<span class="chip">지역 상관없음</span>`);
+  renderMyTagsFromCode(MY.code);
+  $("rsub").textContent=(MY.name?MY.name+"님이 ":"")+"이 방("+ROOM+")에 등록한 결과예요.";
+  $("toGroup").textContent="방 결과 보기";
+  go("result");
+}
+
+function finish(){
+  MY.code="R"+MO.toString(16).toUpperCase()+A.join("")+"-"+RM.toString(16).toUpperCase().padStart(3,"0");
+  $("mycode").textContent=MY.code;
+  $("saveWarn").classList.add("hide");
+  renderType(MY.code);
+  renderSoloPicks(MY.code);
+  renderMyTagsFromCode(MY.code);
+  const nm=MY.name||"익명";
   const n=MY.name?MY.name+"님의 ":"";
   if(ROOM&&DB){
-    $("rsub").textContent=n+"결과가 방에 등록(갱신)됐어요!";
+    $("rsub").textContent=n+"결과를 방에 저장하고 있어요...";
     $("toGroup").textContent="방 결과 보기";
-    post({n:MY.name||"익명",c:MY.code,t:Date.now()});
+    location.hash="#result="+ROOM;
+    pendingPost=post({n:nm,c:MY.code}).then(res=>{
+      if(res.ok){
+        DONE.set(ROOM,{n:nm,c:MY.code,t:Date.now()});
+        setRoomUI();
+        renderRecent();
+        $("testAgainBtn").classList.add("hide");
+        $("myResBtn").classList.remove("hide");
+        $("rsub").textContent=n+"결과가 방에 등록됐어요!";
+      }else{
+        $("rsub").textContent=n+"개인 결과는 계산됐지만 방 서버 등록에 문제가 생겼어요.";
+        $("saveWarn").innerHTML=`⚠️ 방 서버 저장 실패 (HTTP ${res.status||"네트워크 오류"}). 방 결과가 보이지 않으면 아래 취향 코드를 복사해 친구에게 전달해 주세요.`;
+        $("saveWarn").classList.remove("hide");
+      }
+      return res;
+    });
   }else if(G.length||location.hash.startsWith("#g=")){
     $("rsub").textContent=n+"결과가 그룹 목록에 추가됐어요. 다음 화면에서 링크를 복사해 공유하세요.";
     $("toGroup").textContent="그룹 결과 보기 / 링크 공유";
-    const nm=MY.name||"익명";
     G=G.filter(x=>x.n!==nm);
-    G.push({n:nm,c:MY.code});
+    G.push({id:"local_"+Date.now(),n:nm,c:MY.code});
   }else{
     $("rsub").textContent=n+"코드를 친구들과 모아 보세요.";
     $("toGroup").textContent="친구들 코드 모아서 추천받기";
@@ -1129,17 +1171,22 @@ function finish(){
 /* ── 취합 / 방 결과 ── */
 function openGroup(){
   go("group");
-  const room=ROOM&&DB;
+  const room=!!(ROOM&&DB);
+  const done=room?DONE.of(ROOM):null;
   $("roomInfo").classList.toggle("hide",!room);
-  $("inputCard").classList.toggle("hide",!!room);
+  $("inputCard").classList.toggle("hide",room);
   $("shBtn").textContent=room?"방 초대 링크 복사 (검사 참여용)":"결과 링크 복사 (친구에게 공유)";
   $("shBtn2").classList.toggle("hide",!room);
+  // 이미 이 방에서 검사한 경우 '나도 검사하기' 숨기고 '내 여행 스타일 다시 보기' 표시
+  $("testAgainBtn").classList.toggle("hide",!!done);
+  $("myResBtn").classList.toggle("hide",!done);
   if(room){
     $("gt").textContent="방 "+ROOM;
     $("gs").textContent="친구들이 검사를 마치면 아래에 자동으로 모여요. (5초마다 갱신)";
     refreshRoom();pollT=setInterval(refreshRoom,5000);
   }else{
     $("gt").textContent="코드 모아서 추천받기";
+    $("gs").innerHTML="한 줄에 한 명씩 <b>이름 코드</b> 형태로 입력하세요. (예: 민수 R61002110211011020-000)";
     $("gtxt").value=G.map(e=>e.n+" "+e.c).join("\n");
     renderOut();
   }
@@ -1159,7 +1206,14 @@ function toggleMember(id){
 }
 
 function renderOut(){
-  if(!G.length){$("out").innerHTML="";return}
+  if(!G.length){
+    if(ROOM&&DB){
+      $("out").innerHTML=`<div class="card"><p class="s" style="margin:0">아직 이 방에 등록된 검사 결과가 없어요.<br>초대 링크를 친구에게 보내거나, <b>나도 검사하기</b>를 눌러 첫 결과를 등록해 보세요!</p></div>`;
+    }else{
+      $("out").innerHTML="";
+    }
+    return;
+  }
   const active=G.filter(e=>!EXCL.has(e.id||e.n));
   const chips=G.map(e=>{
     const id=e.id||e.n, off=EXCL.has(id);
@@ -1178,7 +1232,6 @@ function renderOut(){
   const fixedMonths=Object.keys(mc).map(Number).filter(Boolean);
   const monthWarn=fixedMonths.length>1?`<div class="alert">📅 참가자마다 희망 월이 달라요(${mt}). 각자 선택한 월의 계절 적합도를 반영해 절충안을 뽑았어요.</div>`:"";
 
-  // 그룹 내 최엄격 제약 요약
   const minDist=Math.min(...active.map(e=>digits(e.c)[1]));
   const minStop=Math.min(...active.map(e=>digits(e.c)[2]));
   const minDays=Math.min(...active.map(e=>digits(e.c)[0]));
@@ -1211,7 +1264,14 @@ function loadHash(){
   if(h.startsWith("#room=")||h.startsWith("#result=")){
     const id=h.split("=")[1].replace(/[^A-Za-z0-9]/g,"").toUpperCase().slice(0,12);
     if(!DB||!id){alert("이 사이트는 아직 방 기능(Firebase)이 설정되지 않았어요. 코드 입력 방식을 이용해 주세요.")}
-    else{ROOM=id;rememberRoom(id);setRoomUI();if(h.startsWith("#result="))openGroup()}
+    else{
+      ROOM=id;rememberRoom(id);setRoomUI();
+      // 결과 링크이거나, 이미 이 방에서 검사를 완료한 경우 바로 방 결과 페이지 표시
+      if(h.startsWith("#result=")||DONE.of(id)){
+        location.hash="#result="+id;
+        openGroup();
+      }
+    }
   }else if(h.startsWith("#g=")){
     G=h.slice(3).split("~").map((s,idx)=>{
       const i=s.lastIndexOf(".");if(i<0)return null;
@@ -1223,16 +1283,20 @@ function loadHash(){
   if(!DB){$("roomBox").classList.add("hide");$("joinBox").classList.add("hide")}
 }
 
-/* ── 방 (Firebase REST: 동일 이름 재제출 시 PUT 덮어쓰기로 중복 방지) ── */
+/* ── 방 (Firebase REST: 원본과 동일한 POST / {n,c} 방식 유지 + 클라이언트 자동 중복 제거) ── */
 const LS={get(){try{return JSON.parse(localStorage.getItem("wwg_rooms")||"[]")}catch(e){return[]}},set(v){try{localStorage.setItem("wwg_rooms",JSON.stringify(v))}catch(e){}}};
 function rememberRoom(id){LS.set([{id,t:Date.now()},...LS.get().filter(r=>r.id!==id)].slice(0,8));renderRecent()}
 function renderRecent(){
   const l=LS.get().filter(r=>r&&/^[A-Za-z0-9]{1,12}$/.test(r.id));
-  $("recent").innerHTML=l.length?`<div class="note" style="margin-top:10px">최근 방 (눌러서 결과 보기)</div>`+l.map(r=>`<span class="chip" style="cursor:pointer" onclick="enterRoom('${r.id}')">🚪 ${r.id}</span>`).join(""):"";
+  $("recent").innerHTML=l.length?`<div class="note" style="margin-top:10px">최근 방 (눌러서 결과 보기)</div>`+l.map(r=>`<span class="chip" style="cursor:pointer" onclick="enterRoom('${r.id}')">🚪 ${r.id}${DONE.of(r.id)?" ✓":""}</span>`).join(""):"";
 }
 function setRoomUI(){
+  const done=ROOM?DONE.of(ROOM):null;
   $("home").querySelector("h1").textContent=ROOM?"✈️ 방 "+ROOM:"✈️ 우리 어디 가지?";
   $("leaveBtn").classList.toggle("hide",!ROOM);
+  $("testBox").classList.toggle("hide",!!done);
+  $("doneBox").classList.toggle("hide",!done);
+  if(done)$("doneDesc").textContent=`방 ${ROOM}에 '${done.n}' 이름으로 결과가 등록되어 있어요. 중복 검사를 막기 위해 결과 화면만 볼 수 있어요.`;
 }
 function enterRoom(id){ROOM=id;EXCL.clear();rememberRoom(id);location.hash="#result="+id;setRoomUI();openGroup()}
 function openRoomFromInput(){
@@ -1248,28 +1312,43 @@ function newRoom(){
   ROOM=id;EXCL.clear();rememberRoom(id);location.hash="#room="+id;setRoomUI();openGroup();
 }
 function shareResult(){copyTxt(location.href.split("#")[0]+"#result="+ROOM,$("shBtn2"))}
+
 async function post(o){
   try{
-    const k=userKey(o.n);
-    await fetch(`${DB}/rooms/${ROOM}/${k}.json`,{method:"PUT",body:JSON.stringify(o)});
-  }catch(e){}
+    let r=await fetch(`${DB}/rooms/${ROOM}.json`,{method:"POST",body:JSON.stringify({n:o.n,c:o.c})});
+    // Firebase 규칙이 구형 15자리 코드만 허용하는 경우 자동 호환 포맷으로 재시도
+    if(!r.ok&&(r.status===400||r.status===401)){
+      const c15=toCompat15(o.c);
+      r=await fetch(`${DB}/rooms/${ROOM}.json`,{method:"POST",body:JSON.stringify({n:o.n,c:c15})});
+    }
+    return {ok:r.ok,status:r.status};
+  }catch(e){
+    return {ok:false,status:0};
+  }
 }
+
 async function refreshRoom(){
   try{
-    const r=await fetch(`${DB}/rooms/${ROOM}.json`);const j=await r.json()||{};
-    // 구형 POST 중복 데이터가 있을 경우 같은 이름은 최신(마지막) 1개만 유지
+    if(pendingPost){await pendingPost;pendingPost=null}
+    const r=await fetch(`${DB}/rooms/${ROOM}.json`);
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const j=await r.json()||{};
+    // Push ID 시간순 정렬 후 같은 이름은 가장 최신 1건만 유지 (중복 참여 자동 제거)
     const byName=new Map();
-    Object.entries(j).forEach(([k,e])=>{
+    Object.entries(j).sort(([a],[b])=>a.localeCompare(b)).forEach(([k,e])=>{
       if(!e||typeof e.c!=="string")return;
       const c=parseCode(e.c);if(!c)return;
       const n=String(e.n||"익명").slice(0,12);
-      const prev=byName.get(n);
-      if(!prev||(e.t||0)>=(prev.t||0))byName.set(n,{id:k,n,c,t:e.t||0});
+      byName.set(n,{id:k,n,c});
     });
     G=[...byName.values()];
-    $("roomInfo").innerHTML=`<b>방 코드 ${esc(ROOM)}</b><br><span class="note">같은 이름으로 다시 검사하면 이전 결과가 자동 갱신돼요. 첫 화면 "방 결과 다시 보기"로 언제든 다시 열 수 있어요.</span>`;
+    const done=DONE.of(ROOM);
+    $("roomInfo").innerHTML=`<b>방 코드 ${esc(ROOM)}</b><br><span class="note">첫 화면의 "방 결과 다시 보기"에 코드를 입력하면 언제든 이 결과를 볼 수 있어요.</span>`+
+      (done?`<div class="okbox">✅ 이 방에서 이미 검사를 완료했어요 (${esc(done.n)})</div>`:"");
     renderOut();
-  }catch(e){$("out").innerHTML='<div class="card">방 정보를 불러오지 못했어요.</div>'}
+  }catch(e){
+    $("out").innerHTML=`<div class="card">방 정보를 불러오지 못했어요. (${esc(e.message||"네트워크 오류")})</div>`;
+  }
 }
 
 function copyTxt(t,btn){
