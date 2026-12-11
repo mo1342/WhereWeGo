@@ -112,7 +112,8 @@ textarea{min-height:120px;resize:vertical}
   <div class="bar"><i style="width:95%"></i></div>
   <div class="q">18 / 18 · STEP 3 희망 지역</div>
   <h2>특별히 원하는 여행 지역이 있나요?</h2>
-  <p class="s">복수 선택 가능해요. 상관없으면 "상관없음"을 선택하세요.</p>
+  <p class="s">기본으로 모든 지역이 선택되어 있어요. 안 가고 싶은 곳만 눌러서 빼거나, "전체 해제" 후 원하는 곳만 골라보세요.</p>
+  <div id="rgStatus" class="note" style="margin:-8px 0 10px"></div>
   <div class="grid" id="rg"></div>
   <div id="rgWarn" class="alert hide"></div>
   <button onclick="finish()">결과 보기</button>
@@ -198,6 +199,7 @@ const RE = ["🇯🇵","🇨🇳","🌴","🏔","🦘","🏰","🍺","❄️","�
 const RS = ["","중국·대만·홍콩·마카오","태국·베트남·필리핀·인도네시아·말레이시아 등","카자흐·우즈벡·몽골 + 인도·네팔·스리랑카·몰디브","괌·사이판·피지·타히티 포함","영국·프랑스·이탈리아·스페인·그리스 등","체코·헝가리·크로아티아 등","아이슬란드·덴마크·노르웨이 등","튀르키예·UAE·이집트·모로코·케냐 등","미국·캐나다","멕시코·코스타리카 등","브라질·페루·아르헨티나 등"];
 const RGRP = [["아시아",[0,1,2,3]],["유럽·중동",[5,6,7,8]],["아메리카·오세아니아",[9,10,11,4]]];
 const R_MIN_DIST = [0,0,1,1,1,2,2,2,2,2,2,2];
+const ALL_RM = (1 << RG.length) - 1;
 
 /* ── 대표 여행지 D0 / 특별 여행지 S0 ── */
 const D0 = [
@@ -1055,7 +1057,7 @@ function startTest(){
   }
   MY.name=typed||MY.name||"익명";
   clearNmWarn();
-  A=[];RM=0;MO=0;step=0;go("month");
+  A=[];RM=ALL_RM;MO=0;step=0;go("month");
 }
 function startTestFromGroup(){
   if(ROOM&&DONE.of(ROOM)){
@@ -1084,23 +1086,41 @@ function back(){ if(step>0){step--;renderQ()}else go("month") }
 function backR(){ step=NQ-1;renderQ();go("test") }
 
 function renderRG(){
+  const isAll=RM===ALL_RM;
+  const cnt=RG.reduce((c,_,i)=>c+(RM>>i&1),0);
+  const exc=RG.length-cnt;
+  $("rgStatus").textContent=isAll
+    ? `✅ 전체 ${RG.length}개 지역 선택됨 (상관없음 · 안 가고 싶은 곳을 눌러 제외하세요)`
+    : cnt===0
+      ? "선택된 지역이 없어요. 그대로 결과 보기를 누르면 전체(상관없음)로 계산돼요."
+      : exc<=3
+        ? `📍 ${cnt}개 지역 선택됨 (제외: ${RG.filter((_,i)=>!(RM>>i&1)).join(", ")})`
+        : `📍 ${cnt}개 지역 선택됨`;
   const btn=i=>`<button class="opt ${RM>>i&1?"sel":""}" onclick="tgR(${i})">${RE[i]} ${RG[i]}${RS[i]?"<br><small>"+RS[i]+"</small>":""}</button>`;
-  $("rg").innerHTML=`<button class="opt full ${RM?"":"sel"}" onclick="tgR(-1)">🌏 상관없음</button>`+
+  $("rg").innerHTML=
+   `<button class="opt ${isAll?"sel":""}" style="text-align:center;padding:13px 8px" onclick="tgR(-1)">🌏 상관없음 (전체)</button>`+
+   `<button class="opt" style="text-align:center;padding:13px 8px" onclick="tgR(-2)">🧹 전체 해제</button>`+
    RGRP.map(([h,ix])=>`<div class="full note" style="margin-top:8px">${h}</div>`+ix.map(btn).join("")).join("");
   checkDistConflict();
 }
-function tgR(i){ if(i<0)RM=0;else RM^=(1<<i); renderRG() }
+function tgR(i){
+  if(i===-1)RM=ALL_RM;
+  else if(i===-2)RM=0;
+  else RM^=(1<<i);
+  renderRG();
+}
 
 function checkDistConflict(){
   const box=$("rgWarn");
-  if(!RM){box.classList.add("hide");return}
+  if(!RM||RM===ALL_RM){box.classList.add("hide");return}
   const picked=RG.map((_,i)=>i).filter(i=>RM>>i&1);
-  const needDist=Math.max(...picked.map(i=>R_MIN_DIST[i]));
-  if(needDist>A[1]){
+  // 선택된 지역 중 현재 허용 거리(A[1])로 갈 수 있는 곳이 단 한 곳도 없을 때만 경고
+  const minNeedDist=Math.min(...picked.map(i=>R_MIN_DIST[i]));
+  if(minNeedDist>A[1]){
     const cur=A[1]===0?"단거리만(3시간 이내)":"중거리까지(4~7시간)";
-    const target=needDist===2?"장거리도 OK":"중거리까지 OK";
-    box.innerHTML=`💡 앞서 비행 거리를 <b>${cur}</b>로 선택하셨어요. 고르신 지역은 더 먼 거리가 필요해서 점수가 낮아질 수 있어요.`+
-      `<br><button class="sm g" onclick="relaxDist(${needDist})">거리 조건을 '${target}'로 자동 변경하기</button>`;
+    const target=minNeedDist===2?"장거리도 OK":"중거리까지 OK";
+    box.innerHTML=`💡 앞서 비행 거리를 <b>${cur}</b>로 선택하셨어요. 현재 선택된 지역들은 모두 더 먼 거리가 필요해서 점수가 낮아질 수 있어요.`+
+      `<br><button class="sm g" onclick="relaxDist(${minNeedDist})">거리 조건을 '${target}'로 자동 변경하기</button>`;
     box.classList.remove("hide");
   }else{
     box.classList.add("hide");
@@ -1133,8 +1153,14 @@ function toggleCap(solo){
 
 function renderMyTagsFromCode(code){
   const a=digits(code), mo=monthOf(code), rm=maskOf(code), rn=regionNames(rm);
+  const exc=RG.filter((_,i)=>!(rm>>i&1));
+  const rChips=(!rm||rm===ALL_RM)
+    ? `<span class="chip">지역 상관없음 (전체)</span>`
+    : (exc.length>0&&exc.length<=3)
+      ? `<span class="chip">전체 (${exc.join(", ")} 제외)</span>`
+      : rn.map(x=>`<span class="chip">${x}</span>`).join("");
   $("mytags").innerHTML="<b>나의 조건 & 성향</b><br>"+a.map((v,i)=>v===1?`<span class="chip">${Q[i][0]}: ${MIDTAG[i]||"중간"}</span>`:`<span class="chip">${TAGS[i][v/2]}</span>`).join("")+
-    `<br><b style="display:inline-block;margin-top:8px">여행 시기 · 희망 지역</b><br><span class="chip">📅 ${monthName(mo)}</span>`+(rn.length?rn.map(x=>`<span class="chip">${x}</span>`).join(""):`<span class="chip">지역 상관없음</span>`);
+    `<br><b style="display:inline-block;margin-top:8px">여행 시기 · 희망 지역</b><br><span class="chip">📅 ${monthName(mo)}</span>`+rChips;
 }
 
 /* 이미 완료한 방의 내 결과 카드 다시 보기 (재검사 아님) */
@@ -1155,7 +1181,8 @@ function viewMySavedResult(){
 }
 
 function finish(){
-  MY.code="R"+MO.toString(16).toUpperCase()+A.join("")+"-"+RM.toString(16).toUpperCase().padStart(3,"0");
+  const saveRM=(RM===ALL_RM)?0:RM;
+  MY.code="R"+MO.toString(16).toUpperCase()+A.join("")+"-"+saveRM.toString(16).toUpperCase().padStart(3,"0");
   $("mycode").textContent=MY.code;
   $("saveWarn").classList.add("hide");
   renderType(MY.code);
