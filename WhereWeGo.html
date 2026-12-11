@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리 어디 가지? 여행 취향 조사</title>
+<meta name="author" content="머구">
+<meta name="description" content="친구들과 해외여행 갈 때, 취향 15문항으로 여행 스타일과 여행지를 추천받는 투표 도구">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--tx:#1d2433;--sub:#6b7488;--pri:#3b6cff;--pri2:#e8eeff;--bd:#e2e6f0}
+@media(prefers-color-scheme:dark){:root{--bg:#12151d;--card:#1b202c;--tx:#eef1f8;--sub:#9aa3b8;--pri:#6c8dff;--pri2:#232b45;--bd:#2c3345}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:24px;margin:8px 0 4px}h2{font-size:19px;margin:0 0 10px}
+p.s{color:var(--sub);margin:0 0 16px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px;margin-bottom:14px}
+button,.btn{font:inherit;border:0;border-radius:12px;padding:13px 16px;cursor:pointer;background:var(--pri);color:#fff;width:100%;margin-top:8px;font-weight:600}
+button.g{background:var(--pri2);color:var(--pri)}
+input,textarea{font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+textarea{min-height:120px;resize:vertical}
+.hide{display:none}
+.bar{height:6px;background:var(--pri2);border-radius:9px;margin-bottom:16px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pri);transition:.2s}
+.q{font-size:13px;color:var(--sub);margin-bottom:6px}
+.opt{background:var(--pri2);color:var(--tx);text-align:left;font-weight:500;padding:16px}
+.opt:active{background:var(--pri);color:#fff}
+.opt.sel{background:var(--pri);color:#fff}
+.opt small{opacity:.8;font-weight:400}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid button{margin:0}.grid .full{grid-column:1/-1}.grid.g3{grid-template-columns:repeat(3,1fr)}.grid.g3 .opt{text-align:center;padding:14px 4px}
+.code{font:700 26px/1.2 ui-monospace,Menlo,monospace;letter-spacing:2px;text-align:center;padding:18px;background:var(--pri2);border-radius:14px;color:var(--pri);word-break:break-all}
+.r{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--bd)}
+.r:first-child{border-top:0}.rk{font-weight:800;color:var(--pri);width:22px}.em{font-size:28px}
+.rn{flex:1}.rn b{display:block}.rn span{font-size:12px;color:var(--sub)}
+.pc{font-weight:800;text-align:right}.pc small{display:block;font-weight:400;color:var(--sub);font-size:11px}
+.chip{display:inline-block;background:var(--pri2);color:var(--pri);border-radius:99px;padding:3px 10px;font-size:13px;margin:2px}
+.note{font-size:12px;color:var(--sub)}
+</style>
+</head>
+<body>
+<main>
+
+<!-- 홈 -->
+<section id="home">
+  <h1>✈️ 우리 어디 가지?</h1>
+  <p class="s">15문항(약 3분)으로 내 여행 스타일과 취향 코드를 만들고,<br>친구들 코드를 모아 딱 맞는 여행지 TOP 10을 뽑아드려요.</p>
+  <div class="card">
+    <h2>1. 내 취향 검사</h2>
+    <input id="nm" placeholder="내 이름(닉네임)" maxlength="12">
+    <button onclick="startTest()">검사 시작하기</button>
+  </div>
+  <div class="card" id="roomBox">
+    <h2>2. 방 만들어서 같이 투표</h2>
+    <p class="s" style="margin-bottom:0">방 링크를 친구들에게 공유하면, 각자 검사 후 결과가 자동으로 모여요.</p>
+    <button class="g" onclick="newRoom()">새 방 만들기</button>
+  </div>
+  <div class="card">
+    <h2>3. 코드 모아서 추천받기</h2>
+    <p class="s" style="margin-bottom:0">친구들이 알려준 코드를 직접 입력해서 계산해요.</p>
+    <button class="g" onclick="openGroup()">코드 입력하러 가기</button>
+  </div>
+</section>
+
+<!-- 여행 시기 (1번) -->
+<section id="month" class="hide">
+  <div class="bar"><i style="width:4%"></i></div>
+  <div class="q">1 / 15 · 여행 시기</div>
+  <h2>몇 월에 여행 가실 예정인가요?</h2>
+  <p class="s">계절에 맞는 여행지를 추천하는 데 사용해요.</p>
+  <div class="grid g3" id="mg"></div>
+  <button class="g" onclick="go('home')">← 처음으로</button>
+</section>
+
+<!-- 검사 (3지선다) -->
+<section id="test" class="hide">
+  <div class="bar"><i id="pg"></i></div>
+  <div class="q" id="qn"></div>
+  <h2>어느 쪽에 더 가까워요?</h2>
+  <button class="opt" id="oa" onclick="ans(0)"></button>
+  <button class="opt" id="om" onclick="ans(1)"></button>
+  <button class="opt" id="ob" onclick="ans(2)"></button>
+  <button class="g" onclick="back()">← 이전 문항</button>
+</section>
+
+<!-- 희망 지역 (13번, 복수선택) -->
+<section id="region" class="hide">
+  <div class="bar"><i style="width:93%"></i></div>
+  <div class="q">15 / 15 · 희망 지역</div>
+  <h2>특별히 원하는 여행 지역이 있나요?</h2>
+  <p class="s">복수 선택 가능해요. 상관없으면 "상관없음"을 선택하세요.</p>
+  <div class="grid" id="rg"></div>
+  <button onclick="finish()">결과 보기</button>
+  <button class="g" onclick="backR()">← 이전 문항</button>
+</section>
+
+<!-- 결과 -->
+<section id="result" class="hide">
+  <h1>나의 여행 스타일</h1>
+  <p class="s" id="rsub"></p>
+  <div class="card" id="typeCard" style="padding:0;overflow:hidden"></div>
+  <div class="card" id="picks"></div>
+  <div class="note" style="margin:6px 0">내 취향 코드 (친구들과 모을 때 사용)</div>
+  <div class="code" id="mycode"></div>
+  <button onclick="copyTxt(MY.code,this)">코드 복사</button>
+  <button class="g" onclick="copyTxt(MY.share,this)">내 스타일 공유 문구 복사</button>
+  <div class="card" style="margin-top:14px" id="mytags"></div>
+  <button class="g" id="toGroup" onclick="openGroup()">친구들 코드 모아서 추천받기</button>
+  <button class="g" onclick="go('home')">처음으로</button>
+</section>
+
+<!-- 취합 -->
+<section id="group" class="hide">
+  <h1 id="gt">코드 모아서 추천받기</h1>
+  <p class="s" id="gs">한 줄에 한 명씩 <b>이름 코드</b> 형태로 입력하세요. (예: 민수 R61021100221101-004)</p>
+  <div id="roomInfo" class="card hide"></div>
+  <div class="card" id="inputCard">
+    <textarea id="gtxt" placeholder="민수 R61021100221101-004&#10;지은 RA2011202120012-000"></textarea>
+    <button onclick="calcFromText()">추천 여행지 계산</button>
+  </div>
+  <div id="out"></div>
+  <button class="g" onclick="shareLink()" id="shBtn">결과 링크 복사 (친구에게 공유)</button>
+  <button class="g" onclick="startTest()">나도 검사하기</button>
+  <button class="g" onclick="go('home')">처음으로</button>
+</section>
+
+<footer class="note" style="text-align:center;margin-top:28px">
+  만든 사람 : 머구 · <a href="mailto:mo1342@naver.com" style="color:inherit">mo1342@naver.com</a>
+</footer>
+</main>
+
+<script>
+/* ─────────────  설정  ───────────── */
+const DB = "https://wherewego-48311-default-rtdb.asia-southeast1.firebasedatabase.app";
+const RW = 4; // 희망 지역이 점수에 반영되는 비중 (항목 13개 대비)
+const MW = 3; // 여행 시기(계절)가 점수에 반영되는 비중
+
+/* 검사 문항 12개: 선택 0 = A쪽, 1 = 중간, 2 = B쪽  /  [제목, A, B, (중간 문구)] */
+const Q = [
+ ["거리","🚆 단거리만 (비행 2~3시간 이내)","✈️ 장거리도 상관없음 (7시간 이상)","🛫 중거리까지 OK (4~6시간)"],
+ ["경유","🛬 직항만 (경유 없이)","🛫 경유 2회도 상관없음","🔁 경유 1회까지 OK"],
+ ["장소","🌿 바다·산·숲·호수 등 자연 속 풍경","🏙 화려한 거리·건축물·도시의 활기"],
+ ["휴양 vs 관광","🏖 푹 쉬는 휴양이 최고","🏃 볼거리 많은 관광·액티비티"],
+ ["여행 방식","🏘 현지 골목 구경 + 로컬 관광","📸 유명 관광지 찾아다니기"],
+ ["음식","🍙 먹는 건 대충 해결","🍜 맛집·먹방이 여행의 핵심"],
+ ["쇼핑","🙅 필요한 것만 사고 관광·체험에 시간 쓰기","🛍 쇼핑몰·편집숍·시장 구경도 꼭"],
+ ["예산","💸 가성비가 최우선","💳 좀 써도 좋은 곳이면 OK"],
+ ["밤","🌙 밤엔 숙소에서 쉬기","🍻 밤문화·바·야경 즐기기"],
+ ["일정 스타일","🎈 그날 기분·컨디션 따라 자유롭게","📋 미리 정하고 최대한 많이 둘러보기"],
+ ["날씨","❄️ 선선하고 쾌적해서 오래 걷기 좋은 날씨","☀️ 덥더라도 햇살 좋고 바다·수영하기 좋은 날씨"],
+ ["숙소","🛏 잠자리 편하고 위치 좋으면 충분","🏨 전망·수영장·인테리어도 여행의 즐거움"],
+ ["문화·역사","📍 유명 랜드마크 정도만 가볍게","🏛 유적지·박물관·전통문화 깊이 경험"]
+];
+const NQ = Q.length;
+const TAGS = [["단거리파","장거리OK"],["직항파","경유 OK"],["자연파","도시파"],["휴양형","관광·액티비티형"],["로컬 골목파","유명 명소파"],["식도락 무관심","먹방파"],["쇼핑 최소","쇼핑파"],["가성비파","플렉스파"],["조용한 밤","밤문화파"],["즉흥 일정","계획형"],["선선한 날씨","더운 날씨"],["숙소 가볍게","숙소 중시"],["가벼운 문화","역사·문화 깊이"]];
+const MIDTAG = {0:"중거리까지",1:"경유 1회까지"};
+
+/* 13번: 희망 지역 12개 (복수선택, 비트마스크로 코드에 저장) */
+const RG = ["일본","중화권","동남아시아","중앙아시아","호주·뉴질랜드","서유럽","동유럽","북유럽","중동","북미","중미","남미"];
+const RE = ["🇯🇵","🇨🇳","🌴","🏔","🦘","🏰","🍺","❄️","🕌","🗽","🌮","🌎"];
+const RS = ["","중국·대만·홍콩·마카오","","카자흐스탄·우즈베키스탄·몽골 등","","영국·프랑스·이탈리아·스페인·그리스 등","체코·헝가리·크로아티아 등","아이슬란드·덴마크·노르웨이 등","튀르키예·UAE 등","미국·캐나다","멕시코·코스타리카 등","브라질·페루·아르헨티나 등"];
+const RGRP = [["아시아",[0,1,2,3]],["유럽·중동",[5,6,7,8]],["아메리카",[9,10,11]],["오세아니아",[4]]];
+
+/* 여행지: [이름, 국기, 한줄설명, [12개 항목 성향 0~2], 지역번호(RG 순서)] */
+const D = [
+ ["도쿄","🇯🇵","쇼핑·맛집·도시 끝판왕",[0,0,2,2,1,2,2,1,1,2,1,0,1],0,"3-5,10-11"],
+ ["오사카","🇯🇵","먹방과 밤거리의 도시",[0,0,2,2,1,2,2,1,2,2,1,0,1],0,"3-5,10-11"],
+ ["후쿠오카","🇯🇵","가깝고 먹거리 좋은 소도시",[0,0,2,1,0,2,1,0,1,1,1,0,0],0,"3-5,10-11"],
+ ["삿포로","🇯🇵","해산물·온천·시원한 날씨",[0,0,1,1,1,2,0,1,1,1,0,1,0],0,"1-2,6-9"],
+ ["오키나와","🇯🇵","가까운 바다 휴양",[0,0,0,0,0,1,0,1,0,0,2,2,0],0,"4-6,9-10"],
+ ["교토","🇯🇵","고즈넉한 사찰·전통 거리",[0,0,1,1,2,1,1,1,0,1,1,1,2],0,"3-4,10-11"],
+ ["타이베이","🇹🇼","야시장과 가성비 미식",[0,0,2,1,0,2,1,0,2,1,1,0,1],1,"3-4,10-12"],
+ ["홍콩","🇭🇰","야경·딤섬·쇼핑",[1,0,2,2,2,2,2,2,2,2,1,1,1],1,"3,10-12"],
+ ["방콕","🇹🇭","먹방·쇼핑·밤문화 가성비",[1,0,2,1,1,2,2,0,2,1,2,1,1],2,"11-2"],
+ ["치앙마이","🇹🇭","느긋한 카페·자연 힐링",[1,0,0,0,0,1,0,0,0,0,1,1,1],2,"11-2"],
+ ["다낭","🇻🇳","리조트 휴양 + 먹거리",[1,0,0,0,1,1,0,0,0,0,2,2,0],2,"2-5"],
+ ["하노이","🇻🇳","저렴한 길거리 음식·구시가지",[1,0,2,1,0,2,1,0,1,1,1,0,2],2,"3-4,10-12"],
+ ["세부","🇵🇭","에메랄드빛 바다 액티비티",[1,0,0,1,1,1,0,0,1,1,2,2,0],2,"12-5"],
+ ["발리","🇮🇩","리조트·서핑·감성 카페",[2,0,0,0,1,1,1,1,1,0,2,2,1],2,"5-9"],
+ ["싱가포르","🇸🇬","깔끔한 도시·미식·야경",[1,0,2,1,2,2,2,2,1,1,2,2,0],2,"2-7"],
+ ["알마티","🇰🇿","설산과 호수, 이국적인 도시",[1,0,0,1,0,1,0,0,0,1,0,0,1],3,"5-9"],
+ ["사마르칸트","🇺🇿","실크로드 푸른 타일 유적",[1,1,1,1,1,1,1,0,0,1,1,0,2],3,"4-6,9-10"],
+ ["시드니","🇦🇺","자연+도시 균형 여행",[2,0,1,1,2,1,1,2,1,1,1,1,0],4,"3-4,9-11"],
+ ["퀸스타운","🇳🇿","액티비티와 절경의 천국",[2,1,0,2,1,1,0,2,1,2,0,1,0],4,"12-3,6-8"],
+ ["파리","🇫🇷","예술·미식·낭만",[2,0,2,1,2,2,2,2,1,1,0,1,2],5,"4-6,9-10"],
+ ["로마","🇮🇹","역사·미식 끝판왕",[2,0,2,2,2,2,1,2,1,2,1,0,2],5,"4-6,9-10"],
+ ["바르셀로나","🇪🇸","건축·해변·밤문화",[2,0,2,2,2,2,1,1,2,2,1,1,2],5,"5-6,9-10"],
+ ["리스본","🇵🇹","언덕 골목과 해산물, 느린 여행",[2,1,1,0,0,2,0,1,1,1,1,0,1],5,"4-6,9-10"],
+ ["스위스","🇨🇭","알프스 자연 힐링",[2,0,0,2,1,1,0,2,0,1,0,2,0],5,"6-9,12-2"],
+ ["프라하","🇨🇿","동화 같은 구시가지·맥주",[2,0,2,1,1,1,0,1,2,1,0,0,2],6,"5-6,9-10,12"],
+ ["이스탄불","🇹🇷","역사·시장·먹거리",[2,0,2,2,1,2,2,0,1,2,1,0,2],8,"4-5,9-10"],
+ ["뉴욕","🇺🇸","박물관·쇼핑·뮤지컬·밤",[2,0,2,2,2,2,2,2,2,2,0,1,2],9,"4-6,9-11"],
+ ["하와이","🇺🇸","바다·드라이브·휴양",[2,0,0,1,1,1,1,2,1,1,2,2,0],9,"4-6,9-10"],
+ ["밴쿠버","🇨🇦","도시와 자연이 함께",[2,0,1,1,1,1,1,2,1,1,0,1,0],9,"6-9"],
+ ["리우데자네이루","🇧🇷","해변과 열정의 밤",[2,2,1,1,2,1,0,1,2,1,2,1,0],11,"4-6,9-11"],
+ ["쿠스코·마추픽추","🇵🇪","잉카 유적과 안데스 트레킹",[2,2,0,2,1,1,0,1,0,2,0,0,2],11,"5-9"],
+ ["부에노스아이레스","🇦🇷","탱고·스테이크·유럽풍 도시",[2,2,2,1,1,2,1,1,2,1,1,0,1],11,"3-5,9-11"],
+ ["상하이","🇨🇳","화려한 와이탄 야경과 쇼핑",[0,0,2,2,2,2,2,1,2,2,1,1,1],1,"3-5,9-11"],
+ ["마카오","🇲🇴","카지노·포르투갈풍 거리·미식",[1,0,2,1,2,2,2,1,2,1,1,2,1],1,"3,10-12"],
+ ["런던","🇬🇧","박물관·뮤지컬·펍 문화",[2,0,2,2,2,1,2,2,2,2,0,0,2],5,"5-9"],
+ ["코펜하겐","🇩🇰","디자인·카페·운하 산책",[2,1,2,1,1,2,1,2,1,1,0,1,1],7,"5-8"],
+ ["레이캬비크","🇮🇸","오로라와 빙하, 대자연",[2,1,0,2,1,1,0,2,1,1,0,1,0],7,"9-3,6-8"],
+ ["부다페스트","🇭🇺","야경·온천·저렴한 물가",[2,0,2,1,1,1,0,0,2,1,0,0,2],6,"4-6,9-10"],
+ ["두바이","🇦🇪","초고층·쇼핑·사막 액티비티",[2,0,2,2,2,2,2,2,2,2,2,2,0],8,"11-3"],
+ ["칸쿤","🇲🇽","카리브해 리조트와 마야 유적",[2,1,0,0,1,1,1,1,1,0,2,2,0],10,"12-4"],
+ ["코스타리카","🇨🇷","정글·화산·야생동물 모험",[2,1,0,2,1,1,0,1,0,1,2,1,0],10,"12-4"],
+ ["로스앤젤레스","🇺🇸","해변·쇼핑·테마파크",[2,0,2,2,2,2,2,2,2,2,1,1,0],9,"3-6,9-11"]
+];
+/* 특별한 여행지: 조금 낯설지만 한 번쯤 가볼 만한 곳 (추천 TOP 10과 별도로 TOP 5 표시) */
+const S = [
+ ["카파도키아","🇹🇷","열기구 뜨는 기암괴석 풍경",[2,1,0,2,1,1,0,1,0,1,1,1,2],8,"4-6,9-10"],
+ ["두브로브니크","🇭🇷","붉은 지붕과 아드리아해 성벽 도시",[2,1,1,1,1,1,0,1,1,1,1,1,2],6,"5-6,9-10"],
+ ["산토리니","🇬🇷","하얀 마을과 석양 절경",[2,1,0,0,1,1,1,2,1,0,2,2,0],5,"5-6,9-10"],
+ ["라플란드","🇫🇮","오로라·산타마을·개썰매",[2,1,0,2,1,1,0,2,0,1,0,2,0],7,"12-3"],
+ ["로포텐 제도","🇳🇴","피오르 오로라와 어촌 마을",[2,2,0,0,0,1,0,2,0,1,0,1,0],7,"1-3,6-8"],
+ ["몽골 테를지","🇲🇳","끝없는 초원과 쏟아지는 별",[1,0,0,1,1,0,0,0,0,0,0,1,1],3,"6-9"],
+ ["우유니 소금사막","🇧🇴","하늘이 거울이 되는 소금사막",[2,2,0,2,1,0,0,1,0,1,0,0,0],11,"1-3,6-10"],
+ ["파타고니아","🇦🇷","빙하와 설산 트레킹의 끝판왕",[2,2,0,2,1,1,0,2,0,2,0,1,0],11,"11-3"],
+ ["갈라파고스","🇪🇨","야생동물 가득한 진화의 섬",[2,2,0,2,1,1,0,2,0,1,2,1,0],11,"12-5"],
+ ["시엠립","🇰🇭","앙코르와트 일출과 유적 투어",[1,0,1,2,2,1,0,0,1,1,2,1,2],2,"11-2"],
+ ["루앙프라방","🇱🇦","새벽 탁발과 메콩강 느린 마을",[1,1,0,0,0,1,0,0,0,0,1,1,1],2,"11-3"],
+ ["장가계","🇨🇳","아바타 산 풍경 트레킹",[0,1,0,2,2,1,0,0,0,2,1,1,1],1,"4-6,9-10"],
+ ["하롱베이·닌빈","🇻🇳","바다 위 기암괴석 크루즈",[1,0,0,1,1,1,0,0,0,1,1,1,0],2,"3-5,9-11"],
+ ["아바나","🇨🇺","클래식카와 살사의 시간 여행",[2,2,2,1,0,1,0,0,2,1,2,0,1],10,"11-4"],
+ ["옐로나이프","🇨🇦","세계 최고의 오로라 명소",[2,1,0,2,2,0,0,2,0,1,0,1,0],9,"8-9,12-3"]
+];
+
+/* 여행 스타일 유형
+ * w: {항목번호: [목표값(0/1/2), 가중치]} / c: 이미지 그라데이션 색 / p: 어울리는 여행지
+ * 항목 번호 = Q 순서(0부터): 0거리 1경유 2장소 3휴양/관광 4로컬/유명 5음식 6쇼핑 7예산 8밤 9일정 10날씨 11숙소 12문화 */
+const TYPES = [
+ {k:"healing",e:"🏝",n:"힐링 리조트형",t:"아무것도 안 하는 게 최고의 계획!",d:"푹 쉬며 충전하는 게 여행의 목적이에요. 바다·리조트·느긋한 일정이 딱 맞아요.",p:["몰디브","발리","다낭"],c:["#38bdf8","#2dd4bf"],w:{2:[0,1],3:[0,3],8:[0,1],9:[0,2],10:[2,1],11:[2,2]}},
+ {k:"city",e:"🌆",n:"도시 탐험형",t:"골목골목 누비는 도시 산책러",d:"번화가, 카페, 전시, 야경까지. 도시의 에너지를 느끼며 부지런히 돌아다니는 타입이에요.",p:["도쿄","런던","홍콩"],c:["#818cf8","#f472b6"],w:{2:[2,3],3:[2,1],6:[2,1],8:[2,1],9:[2,2]}},
+ {k:"nature",e:"🌿",n:"자연 감성형",t:"풍경 앞에서 멍 때리는 게 행복",d:"산·호수·바다 같은 자연 속에서 조용히 감성을 채우는 여행을 좋아해요.",p:["스위스","뉴질랜드","치앙마이"],c:["#4ade80","#22c55e"],w:{2:[0,3],8:[0,1],9:[0,1],10:[0,1],12:[0,1]}},
+ {k:"food",e:"🍜",n:"미식 탐방형",t:"여행의 8할은 먹방",d:"맛집 리스트가 일정의 기준이에요. 현지 음식과 시장, 노포 탐방이 여행의 핵심이죠.",p:["오사카","타이베이","방콕"],c:["#fb923c","#f43f5e"],w:{2:[2,1],5:[2,4],8:[2,1]}},
+ {k:"adventure",e:"🎢",n:"액티비티 모험형",t:"가만히 있으면 몸이 근질근질",d:"서핑·트레킹·스노클링처럼 몸을 쓰는 체험이 최고! 꽉 찬 일정도 즐겁게 소화해요.",p:["인터라켄","세부","퀸스타운"],c:["#f97316","#eab308"],w:{0:[2,1],2:[0,2],3:[2,3],9:[2,2]}},
+ {k:"culture",e:"🎭",n:"문화 예술형",t:"역사와 예술 속으로 시간 여행",d:"유적, 박물관, 미술관, 오래된 거리를 천천히 음미하는 지적인 여행자예요.",p:["교토","로마","파리"],c:["#a78bfa","#6366f1"],w:{0:[2,1],2:[2,1],4:[2,1],12:[2,4]}},
+ {k:"shopping",e:"🛍",n:"쇼핑 플렉스형",t:"여행은 장바구니 채우는 맛",d:"쇼핑 스팟과 아울렛, 편집숍이 일정의 중심! 쓸 땐 확실히 쓰는 타입이에요.",p:["홍콩","뉴욕","도쿄"],c:["#f472b6","#fb7185"],w:{2:[2,1],6:[2,4],7:[2,2]}},
+ {k:"night",e:"🌙",n:"밤문화 파티형",t:"해 지면 여행이 시작돼요",d:"야경, 바, 클럽, 야시장까지. 밤이 더 재밌는 여행을 즐기는 올빼미형이에요.",p:["바르셀로나","방콕","베를린"],c:["#1e3a8a","#7c3aed"],w:{2:[2,2],8:[2,4],9:[2,1]}},
+ {k:"budget",e:"🎒",n:"가성비 알뜰형",t:"적게 쓰고 많이 보는 효율 여행자",d:"합리적인 비용으로 알차게! 가까운 곳, 저렴한 현지 음식, 알뜰 일정이 잘 맞아요.",p:["하노이","타이베이","후쿠오카"],c:["#34d399","#0ea5e9"],w:{0:[0,1],5:[2,1],7:[0,4]}},
+ {k:"local",e:"🏘",n:"로컬 골목형",t:"유명한 곳보다 동네 한 바퀴",d:"관광객이 덜 가는 골목, 현지 시장, 동네 카페에서 진짜 여행을 느끼는 타입이에요.",p:["리스본","이스탄불","하노이"],c:["#fbbf24","#f59e0b"],w:{4:[0,4],6:[2,1],9:[0,1]}}
+];
+function typeScores(code){
+  const a=digits(code);
+  return TYPES.map(t=>{
+    let s=0,m=0;
+    for(const i in t.w){const[x,w]=t.w[i];s+=w*(1-Math.abs(a[i]-x)/2);m+=w}
+    return{t,pct:s/m};
+  }).sort((x,y)=>y.pct-x.pct);
+}
+const typeOf=code=>typeScores(code)[0].t;
+function art(t){
+  return `<svg viewBox="0 0 600 260" width="100%" role="img" aria-label="${t.n}" style="display:block"><defs><linearGradient id="g${t.k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.c[0]}"/><stop offset="1" stop-color="${t.c[1]}"/></linearGradient></defs><rect width="600" height="260" fill="url(#g${t.k})"/><circle cx="90" cy="60" r="70" fill="#fff" opacity=".15"/><circle cx="520" cy="190" r="110" fill="#fff" opacity=".12"/><circle cx="470" cy="50" r="28" fill="#fff" opacity=".2"/><path d="M0 215 Q75 185 150 215 T300 215 T450 215 T600 215 V260 H0Z" fill="#fff" opacity=".22"/><text x="300" y="158" font-size="110" text-anchor="middle">${t.e}</text></svg>`;
+}
+function renderType(code){
+  const r=typeScores(code),t=r[0].t,s=r[1].t;
+  MY.share=`나는 ${t.e} ${t.n}! (${t.t})\n내 여행 취향 코드: ${code}\n${location.href.split("#")[0]}`;
+  $("typeCard").innerHTML=art(t)+
+   `<div style="padding:16px"><div class="note">당신의 여행 스타일</div>
+    <h2 style="font-size:24px;margin:2px 0 6px">${t.e} ${t.n}</h2>
+    <b>${t.t}</b>
+    <p class="s" style="margin:6px 0 10px">${t.d}</p>
+    <div>어울리는 여행지 ${t.p.map(x=>`<span class="chip">${x}</span>`).join("")}</div>
+    <p class="note" style="margin:10px 0 0">서브 성향: ${s.e} ${s.n} (${Math.round(r[1].pct*100)}% 일치)</p></div>`;
+}
+
+/* ── 상태 / 유틸 ── */
+let A=[], RM=0, MO=0, step=0, MY={name:"",code:"",share:""}, G=[], ROOM="", pollT=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+/* 코드 형식: R + 여행월 1자리(0=미정, 1~9, A=10, B=11, C=12) + 13자리(0/1/2) + "-" + 지역 비트마스크 3자리(16진수, 000=상관없음) */
+const CODE=/R?([0-9A-C][0-2]{13})(?:-?([0-9A-F]{2,3}))?/i;
+const norm=m=>"R"+m[1].toUpperCase()+"-"+(m[2]||"0").toUpperCase().padStart(3,"0");
+const monthOf=c=>parseInt(c[1],16)||0;
+const digits=c=>c.slice(2,15).split("").map(Number);
+const maskOf=c=>parseInt(c.slice(16),16)||0;
+const regionNames=m=>RG.filter((_,i)=>m>>i&1);
+const monthName=m=>m?m+"월":"미정";
+const fmtM=s=>s.split(",").map(r=>r.replace("-","~")+"월").join(", ");
+/* 거리·경유는 '허용 범위' 방식: 참가자가 허용하는 수준 이하의 여행지면 만점 */
+const TOL=[0,1];
+const am=(v,d,i)=>TOL.includes(i)?(d<=v?1:1-(d-v)/2):1-Math.abs(v-d)/2;
+function monthFit(str,mo){
+  if(!mo)return 1;
+  const set=new Set();
+  str.split(",").forEach(r=>{const[a,b=a]=r.split("-").map(Number);for(let x=a;;x=x%12+1){set.add(x);if(x===b)break}});
+  if(set.has(mo))return 1;
+  const p=mo===1?12:mo-1,n=mo===12?1:mo+1;
+  return (set.has(p)||set.has(n))?.5:0;
+}
+
+function go(id){
+  ["home","month","test","region","result","group"].forEach(s=>$(s).classList.toggle("hide",s!==id));
+  window.scrollTo(0,0);
+  if(id!=="group"&&pollT){clearInterval(pollT);pollT=null}
+}
+
+/* ── 검사 ── */
+function renderMonthBtns(){
+  $("mg").innerHTML=Array.from({length:12},(_,i)=>`<button class="opt" onclick="pickMonth(${i+1})">${i+1}월</button>`).join("")+
+   `<button class="opt full" style="text-align:center" onclick="pickMonth(0)">🤔 아직 미정</button>`;
+}
+function startTest(){
+  MY.name=($("nm").value||"").trim()||MY.name;
+  A=[];RM=0;MO=0;step=0;go("month");
+}
+function pickMonth(m){ MO=m;step=0;renderQ();go("test") }
+function renderQ(){
+  const q=Q[step];
+  $("qn").textContent=`${step+2} / ${NQ+2} · ${q[0]}`;
+  $("oa").textContent=q[1];$("ob").textContent=q[2];
+  $("om").textContent=q[3]||"🙂 둘 다 괜찮아 / 중간";
+  $("pg").style.width=((step+1)/(NQ+2)*100)+"%";
+}
+function ans(v){
+  A[step]=v;step++;
+  if(step>=NQ){renderRG();go("region")}else renderQ();
+}
+function back(){ if(step>0){step--;renderQ()}else go("month") }
+function backR(){ step=NQ-1;renderQ();go("test") }
+
+function renderRG(){
+  const btn=i=>`<button class="opt ${RM>>i&1?"sel":""}" onclick="tgR(${i})">${RE[i]} ${RG[i]}${RS[i]?"<br><small>"+RS[i]+"</small>":""}</button>`;
+  $("rg").innerHTML=`<button class="opt full ${RM?"":"sel"}" onclick="tgR(-1)">🌏 상관없음</button>`+
+   RGRP.map(([h,ix])=>`<div class="full note" style="margin-top:8px">${h}</div>`+ix.map(btn).join("")).join("");
+}
+function tgR(i){ if(i<0)RM=0;else RM^=(1<<i); renderRG() }
+
+/* 추천 목록 한 줄 */
+const row=(t,i,solo)=>`<div class="r"><div class="rk">${i}</div><div class="em">${t.d[1]}</div>
+  <div class="rn"><b>${t.d[0]}</b><span>${t.d[2]}<br>${RG[t.d[4]]} · 추천 ${fmtM(t.d[5])}</span></div>
+  <div class="pc">${Math.round(t.avg*100)}%${solo?"":`<small>최저 ${Math.round(t.min*100)}%</small>`}</div></div>`;
+
+function renderPicks(code){
+  const top=rank(D,3,[code]);
+  $("picks").innerHTML=`<h2>🎯 나에게 어울리는 여행지 TOP 3</h2>`+top.map((t,i)=>row(t,i+1,true)).join("")+
+   `<p class="note">여행 시기(${monthName(monthOf(code))})와 희망 지역까지 반영한 취향 일치도예요.</p>`;
+}
+
+function finish(){
+  MY.code="R"+MO.toString(16).toUpperCase()+A.join("")+"-"+RM.toString(16).toUpperCase().padStart(3,"0");
+  $("mycode").textContent=MY.code;
+  renderType(MY.code);
+  renderPicks(MY.code);
+  const rn=regionNames(RM);
+  $("mytags").innerHTML="<b>나의 성향</b><br>"+A.map((v,i)=>v===1?`<span class="chip">${Q[i][0]}: ${MIDTAG[i]||"중간"}</span>`:`<span class="chip">${TAGS[i][v/2]}</span>`).join("")+
+    `<br><b style="display:inline-block;margin-top:8px">여행 시기 · 희망 지역</b><br><span class="chip">📅 ${monthName(MO)}</span>`+(rn.length?rn.map(x=>`<span class="chip">${x}</span>`).join(""):`<span class="chip">지역 상관없음</span>`);
+  const n=MY.name?MY.name+"님의 ":"";
+  if(ROOM&&DB){
+    $("rsub").textContent=n+"결과가 방에 등록됐어요!";
+    $("toGroup").textContent="방 결과 보기";
+    post({n:MY.name||"익명",c:MY.code});
+  }else if(G.length||location.hash.startsWith("#g=")){
+    $("rsub").textContent=n+"결과가 그룹 목록에 추가됐어요. 다음 화면에서 링크를 복사해 공유하세요.";
+    $("toGroup").textContent="그룹 결과 보기 / 링크 공유";
+    G.push({n:MY.name||"익명",c:MY.code});
+  }else{
+    $("rsub").textContent=n+"코드를 친구들과 모아 보세요.";
+    $("toGroup").textContent="친구들 코드 모아서 추천받기";
+  }
+  go("result");
+}
+
+/* ── 취합 ── */
+function openGroup(){
+  go("group");
+  const room=ROOM&&DB;
+  $("roomInfo").classList.toggle("hide",!room);
+  $("inputCard").classList.toggle("hide",!!room);
+  $("shBtn").textContent=room?"방 링크 복사 (친구 초대)":"결과 링크 복사 (친구에게 공유)";
+  if(room){
+    $("gt").textContent="방 "+ROOM;
+    $("gs").textContent="친구들이 검사를 마치면 아래에 자동으로 모여요. (5초마다 갱신)";
+    refreshRoom();pollT=setInterval(refreshRoom,5000);
+  }else{
+    $("gt").textContent="코드 모아서 추천받기";
+    $("gtxt").value=G.map(e=>e.n+" "+e.c).join("\n");
+    renderOut();
+  }
+}
+function calcFromText(){
+  G=$("gtxt").value.split("\n").map((l,i)=>{
+    const m=l.match(CODE);if(!m)return null;
+    const n=l.replace(CODE,"").trim()||("친구"+(i+1));
+    return{n,c:norm(m)};
+  }).filter(Boolean);
+  renderOut();
+}
+/* pool(여행지 목록)에서 참가자 전원의 취향에 가장 맞는 n곳 */
+function rank(pool,n,codes){
+  const P=(codes||G.map(e=>e.c)).map(c=>({a:digits(c),m:maskOf(c),mo:monthOf(c)}));
+  return pool.map(d=>{
+    const s=P.map(p=>{
+      const x=p.a.reduce((t,v,i)=>t+am(v,d[3][i],i),0);
+      const rm=(p.m===0||(p.m>>d[4]&1))?1:0;
+      return (x+RW*rm+MW*monthFit(d[5],p.mo))/(NQ+RW+MW);
+    });
+    const avg=s.reduce((a,b)=>a+b,0)/s.length,min=Math.min(...s);
+    return{d,avg,min,score:.7*avg+.3*min};
+  }).sort((a,b)=>b.score-a.score).slice(0,n);
+}
+function renderOut(){
+  if(!G.length){$("out").innerHTML="";return}
+  const top=rank(D,10),sp=rank(S,5);
+  const mc={};G.forEach(e=>{const m=monthOf(e.c);mc[m]=(mc[m]||0)+1});
+  const mt=Object.keys(mc).map(Number).sort((a,b)=>(a||13)-(b||13)).map(m=>`${monthName(m)} ${mc[m]}명`).join(" · ");
+  $("out").innerHTML=
+   `<div class="card"><b>참여 ${G.length}명</b><br>${G.map(e=>`<span class="chip">${typeOf(e.c).e} ${esc(e.n)} · ${typeOf(e.c).n}</span>`).join("")}
+    <p class="note" style="margin:8px 0 0">📅 여행 시기: ${mt}</p></div>`+
+   `<div class="card"><h2>🏆 추천 여행지 TOP 10</h2>`+top.map((t,i)=>row(t,i+1)).join("")+
+   `<p class="note">평균 취향 일치도(70%)와 가장 불만족스러운 사람의 일치도(30%)를 함께 반영해 순위를 매겼어요. 희망 지역과 여행 시기는 선택한 사람에게만 반영돼요.</p></div>`+
+   `<div class="card"><h2>✨ 특별한 여행지 TOP 5</h2>
+    <p class="s" style="margin-bottom:6px">조금 낯설지만 한 번쯤 가볼 만한 곳이에요. 같은 기준으로 따로 뽑았어요.</p>`+
+   sp.map((t,i)=>row(t,i+1)).join("")+`</div>`;
+}
+
+/* ── 공유 링크 ── */
+function shareLink(){
+  const base=location.href.split("#")[0];
+  let url;
+  if(ROOM&&DB)url=base+"#room="+ROOM;
+  else{
+    if(!$("inputCard").classList.contains("hide")&&$("gtxt").value)calcFromText();
+    url=base+"#g="+G.map(e=>encodeURIComponent(e.n).replace(/\./g,"%2E").replace(/~/g,"%7E")+"."+e.c).join("~");
+  }
+  copyTxt(url,$("shBtn"));
+}
+function loadHash(){
+  const h=location.hash;
+  if(h.startsWith("#room=")){
+    ROOM=h.slice(6).replace(/[^A-Za-z0-9]/g,"").toUpperCase();
+    if(!DB){alert("이 사이트는 아직 방 기능(Firebase)이 설정되지 않았어요. 코드 입력 방식을 이용해 주세요.");ROOM=""}
+    else{$("roomBox").classList.add("hide");$("home").querySelector("h1").textContent="✈️ 방 "+ROOM;}
+  }else if(h.startsWith("#g=")){
+    G=h.slice(3).split("~").map(s=>{
+      const i=s.lastIndexOf(".");if(i<0)return null;
+      const m=s.slice(i+1).match(CODE);
+      return m?{n:decodeURIComponent(s.slice(0,i)),c:norm(m)}:null;
+    }).filter(Boolean);
+    if(G.length)openGroup();
+  }
+  if(!DB)$("roomBox").classList.add("hide");
+}
+
+/* ── 방 (Firebase REST) ── */
+function newRoom(){
+  const id=Math.random().toString(36).slice(2,7).toUpperCase();
+  location.hash="#room="+id;ROOM=id;
+  $("roomBox").classList.add("hide");
+  $("home").querySelector("h1").textContent="✈️ 방 "+id;
+  openGroup();
+}
+async function post(o){
+  try{await fetch(`${DB}/rooms/${ROOM}.json`,{method:"POST",body:JSON.stringify(o)})}catch(e){}
+}
+async function refreshRoom(){
+  try{
+    const r=await fetch(`${DB}/rooms/${ROOM}.json`);const j=await r.json()||{};
+    G=Object.values(j).filter(e=>e&&typeof e.c==="string"&&CODE.test(e.c)).map(e=>({n:String(e.n||"익명").slice(0,12),c:norm(e.c.match(CODE))}));
+    $("roomInfo").innerHTML=`<b>초대 링크</b><br><span class="note">${esc(location.href)}</span>`;
+    renderOut();
+  }catch(e){$("out").innerHTML='<div class="card">방 정보를 불러오지 못했어요.</div>'}
+}
+
+function copyTxt(t,btn){
+  const done=()=>{const o=btn.textContent;btn.textContent="복사됨 ✓";setTimeout(()=>btn.textContent=o,1500)};
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,()=>prompt("복사하세요",t));
+  else prompt("복사하세요",t);
+}
+renderMonthBtns();
+loadHash();
+</script>
+</body>
+</html>
